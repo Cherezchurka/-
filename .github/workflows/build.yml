@@ -2,15 +2,14 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: unzip AgentBrowser.zip
-      - name: Fix Browser.kt
-        run: |
-          sed -i 's/url = u; progress = 0/this@Tab.url = u; this@Tab.progress = 0/; s/url = u; progress = 100/this@Tab.url = u; this@Tab.progress = 100/; s/ title = view.title/ this@Tab.title = view.title/; s/{ progress = p }/{ this@Tab.progress = p }/; s/) title = t/) this@Tab.title = t/' AgentBrowser/app/src/main/java/com/example/agentbrowser/Browser.kt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -21,7 +20,10 @@ jobs:
           gradle-version: 8.7
       - run: gradle assembleDebug --no-daemon
         working-directory: AgentBrowser
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AgentBrowser-debug-apk
-          path: AgentBrowser/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp AgentBrowser/app/build/outputs/apk/debug/app-debug.apk AgentBrowser.apk
+          gh release create "build-${{ github.run_number }}" AgentBrowser.apk --title "Build ${{ github.run_number }}" --notes "Debug APK" --latest
